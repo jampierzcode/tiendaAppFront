@@ -42,6 +42,8 @@ interface Datos {
   currencySymbol: string;
   businessName: string;
   isRestaurant: boolean;
+  /** Minutos de pausa que usa el servidor si el negocio no elige. */
+  pausaHumanoPorDefecto: number;
 }
 
 const CATEGORIAS_FAQ = ["Productos", "Horarios", "Envíos", "Pagos", "Devoluciones", "Otros"];
@@ -60,6 +62,24 @@ Vendedor: Listo, tu pedido:
 *Delivery Miraflores*: S/5
 *Total:* S/35
 ¿A qué dirección te lo enviamos y alguna referencia?`;
+
+/** Cuánto calla el vendedor IA con un cliente cuando le escribe una persona del negocio. */
+const PAUSAS: { value: number; label: string }[] = [
+  { value: 30, label: "30 minutos" },
+  { value: 60, label: "1 hora" },
+  { value: 120, label: "2 horas" },
+  { value: 240, label: "4 horas" },
+  { value: 480, label: "8 horas" },
+  { value: 720, label: "12 horas" },
+  { value: 1440, label: "24 horas" },
+  { value: 2880, label: "2 días" },
+  { value: 4320, label: "3 días" },
+  { value: 10080, label: "7 días" },
+];
+
+const textoPausa = (min: number) =>
+  PAUSAS.find((p) => p.value === min)?.label ??
+  (min % 60 === 0 ? `${min / 60} horas` : `${min} minutos`);
 
 const SITUACIONES = [
   "Problema con el pago",
@@ -453,6 +473,31 @@ export default function SellerAgentPage() {
             value={config.derivarCuando}
             onChange={(v) => set({ derivarCuando: v })}
             options={SITUACIONES.map((x) => ({ value: x, label: x }))}
+          />
+        </section>
+        <section className="card space-y-3 p-5">
+          <p className="eyebrow">Cuando tu equipo atiende un chat</p>
+          <p className="text-[12px] text-muted">
+            Si tú o tus vendedores le escriben a un cliente (desde el celular o desde el panel), el vendedor IA
+            se calla con ese cliente durante este tiempo. Cada mensaje nuevo de tu equipo vuelve a empezar la
+            cuenta. Al volver, lee lo que tu equipo conversó y sigue desde ahí.
+          </p>
+          <Select
+            className="w-full"
+            value={config.pausaHumanoMin ?? datos.pausaHumanoPorDefecto}
+            onChange={(v) => set({ pausaHumanoMin: v })}
+            options={(PAUSAS.some(
+              (p) => p.value === (config.pausaHumanoMin ?? datos.pausaHumanoPorDefecto),
+            )
+              ? PAUSAS
+              : [
+                  ...PAUSAS,
+                  {
+                    value: config.pausaHumanoMin ?? datos.pausaHumanoPorDefecto,
+                    label: textoPausa(config.pausaHumanoMin ?? datos.pausaHumanoPorDefecto),
+                  },
+                ]
+            ).sort((a, b) => a.value - b.value)}
           />
         </section>
         {datos.isRestaurant && (
