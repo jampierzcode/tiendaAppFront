@@ -101,6 +101,8 @@ export interface ConfigVendedor {
   descuentos: string;
   sedes: Sede[];
   restaurante: ConfigRestaurante;
+  /** Minutos que el vendedor calla tras escribir una persona del negocio. Null = por defecto. */
+  pausaHumanoMin: number | null;
 }
 
 export const nuevoId = () => Math.random().toString(36).slice(2, 10);
