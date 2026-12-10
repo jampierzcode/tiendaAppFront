@@ -12,6 +12,8 @@ interface Estado {
   status: "disconnected" | "connecting" | "qr" | "connected";
   qr: string | null;
   connectedPhone: string | null;
+  /** Por qué el bot la dejó desconectada (solo si status es disconnected). */
+  reason: string | null;
   pendingMessages: number;
   templates: Record<string, string>;
   defaults: Record<string, string>;
@@ -41,6 +43,31 @@ const ETIQUETA: Record<Estado["status"], { texto: string; color: string }> = {
   connecting: { texto: "Conectando…", color: "processing" },
   qr: { texto: "Esperando escaneo", color: "warning" },
   connected: { texto: "Conectado", color: "success" },
+};
+
+/** Qué decirle al dueño según por qué no se conectó. */
+const MOTIVO: Record<string, { titulo: string; texto: string }> = {
+  qr_vencido: {
+    titulo: "El código QR venció.",
+    texto:
+      "Nadie lo escaneó a tiempo. Pulsa Reintentar y escanéalo desde el WhatsApp del celular del negocio (Dispositivos vinculados). Si estás en ese mismo celular, abre esta página en otro equipo o mira la guía de abajo.",
+  },
+  desvinculado: {
+    titulo: "El dispositivo fue desvinculado.",
+    texto: "Se cerró la sesión desde el celular. Pulsa Reintentar y vuelve a escanear el código QR.",
+  },
+  otro_bot: {
+    titulo: "Otra conexión tomó este número.",
+    texto: "Pulsa Reintentar; si se repite, avisa a soporte.",
+  },
+  rechazado: {
+    titulo: "WhatsApp rechazó la conexión.",
+    texto: "Suele resolverse solo en unos minutos. Pulsa Reintentar; si se repite, avisa a soporte.",
+  },
+};
+const MOTIVO_GENERICO = {
+  titulo: "No se pudo conectar.",
+  texto: "El servicio de WhatsApp no logró abrir la sesión. Pulsa Reintentar; si se repite, avisa a soporte.",
 };
 
 /**
@@ -226,8 +253,8 @@ export default function WhatsappPage() {
 
           {fallo && (
             <div className="mt-4 rounded-xl bg-danger-bg p-3.5 text-[13px] text-danger">
-              <b>No se pudo conectar.</b> El servicio de WhatsApp no logró abrir la sesión. Pulsa{" "}
-              <b>Reintentar</b>; si se repite, avisa a soporte.
+              <b>{(MOTIVO[estado.reason ?? ""] ?? MOTIVO_GENERICO).titulo}</b>{" "}
+              {(MOTIVO[estado.reason ?? ""] ?? MOTIVO_GENERICO).texto}
             </div>
           )}
 
