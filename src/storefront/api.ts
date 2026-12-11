@@ -28,6 +28,11 @@ export interface Tienda {
   shippingCost: number;
   freeShippingFrom: number | null;
   aceptaPedidos: boolean;
+  /**
+   * Suscripción vencida (pasada la gracia): la API solo manda nombre, logo,
+   * colores y WhatsApp; la carta no se muestra.
+   */
+  suspendida?: boolean;
   /** Plan Carta: false → el pedido se manda por WhatsApp, sin pasar por el panel. */
   pedidosEnLinea?: boolean;
   /** Sin pedidos en línea: solo ver, consultar por plato o pedir por WhatsApp (lo elige el dueño). */

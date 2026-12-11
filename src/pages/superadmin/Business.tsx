@@ -21,6 +21,7 @@ import type { AxiosError } from "axios";
 import type { ColumnsType } from "antd/es/table";
 import { BusinessFormModal } from "../../components/superAdmin/BusinessFormModal";
 import SuscripcionDrawer from "../../components/superAdmin/SuscripcionDrawer";
+import { ETIQUETA_INTERES, type Interes } from "../../utilities/campania";
 
 export function BusinessesPage(): React.ReactElement {
   const navigate = useNavigate();
@@ -32,6 +33,8 @@ export function BusinessesPage(): React.ReactElement {
   const [filtro, setFiltro] = useState<"todos" | "trial" | "active" | "expired" | "porvencer">(
     "todos"
   );
+  // Campaña de registro: "todas", una de las de plan, o "ninguna" (llegó sin anuncio).
+  const [campania, setCampania] = useState<Interes | "todas" | "ninguna">("todas");
 
   // Plan y pagos: el superadmin cobra fuera del sistema y aquí lo registra.
   const [planTarget, setPlanTarget] = useState<Business | null>(null);
@@ -179,17 +182,39 @@ export function BusinessesPage(): React.ReactElement {
     [data]
   );
 
+  /**
+   * Resultado por campaña: cuántos se registraron, cuántos siguen probando y
+   * cuántos ya pagan. «Pagando» cuenta a quien tiene un pago vigente, sea del
+   * plan del anuncio o de otro.
+   */
+  const porCampania = useMemo(() => {
+    const claves: (Interes | "ninguna")[] = ["qr", "pedidos", "pdv", "ia", "ninguna"];
+    return claves.map((k) => {
+      const grupo = data.filter((b) => (b.signupInterest ?? "ninguna") === k);
+      const pagando = grupo.filter((b) => estado(b) === "active" && b.planId).length;
+      return {
+        k,
+        t: k === "ninguna" ? "Sin campaña" : ETIQUETA_INTERES[k],
+        registros: grupo.length,
+        enPrueba: grupo.filter((b) => estado(b) === "trial").length,
+        pagando,
+        conversion: grupo.length ? Math.round((pagando / grupo.length) * 100) : 0,
+      };
+    });
+  }, [data]);
+
   const filtrados = useMemo(() => {
     const q = search.trim().toLowerCase();
     return data.filter((b) => {
       if (filtro === "porvencer" ? !porVencer(b) : filtro !== "todos" && estado(b) !== filtro)
         return false;
+      if (campania !== "todas" && (b.signupInterest ?? "ninguna") !== campania) return false;
       if (!q) return true;
       return [b.name, b.slug, b.user?.name, b.user?.email, b.whatsappPhone]
         .filter(Boolean)
         .some((v) => String(v).toLowerCase().includes(q));
     });
-  }, [data, filtro, search]);
+  }, [data, filtro, search, campania]);
 
   const columns: ColumnsType<Business> = useMemo(
     () => [
@@ -252,6 +277,22 @@ export function BusinessesPage(): React.ReactElement {
             </div>
           );
         },
+      },
+      {
+        title: "Campaña",
+        key: "campania",
+        width: 170,
+        render: (_, b) =>
+          b.signupInterest || b.signupSource || b.signupCampaign ? (
+            <div>
+              {b.signupInterest && <Tag color="purple">{ETIQUETA_INTERES[b.signupInterest]}</Tag>}
+              <div style={{ fontSize: 12, color: "#7c7a9c" }}>
+                {[b.signupSource, b.signupCampaign].filter(Boolean).join(" · ")}
+              </div>
+            </div>
+          ) : (
+            <span style={{ fontSize: 12, color: "#7c7a9c" }}>—</span>
+          ),
       },
       {
         title: "Acciones",
@@ -368,6 +409,55 @@ export function BusinessesPage(): React.ReactElement {
           </button>
         ))}
       </div>
+
+      <Card
+        size="small"
+        title="Campañas de registro"
+        extra={
+          campania !== "todas" && (
+            <Button size="small" onClick={() => setCampania("todas")}>
+              Ver todas
+            </Button>
+          )
+        }
+        style={{ marginBottom: 16 }}
+      >
+        <div
+          style={{
+            display: "grid",
+            gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))",
+            gap: 12,
+          }}
+        >
+          {porCampania.map((c) => (
+            <button
+              key={c.k}
+              type="button"
+              onClick={() => setCampania(c.k)}
+              style={{
+                textAlign: "left",
+                background: "#fff",
+                borderRadius: 12,
+                padding: "10px 14px",
+                cursor: "pointer",
+                border: `1px solid ${campania === c.k ? "#5b2be8" : "#e6e6f2"}`,
+              }}
+            >
+              <div style={{ fontSize: 12, fontWeight: 600, color: "#151243" }}>{c.t}</div>
+              <div style={{ fontSize: 22, fontWeight: 800, color: "#151243" }}>
+                {c.registros}
+                <span style={{ fontSize: 12, fontWeight: 500, color: "#7c7a9c" }}> registros</span>
+              </div>
+              <div style={{ fontSize: 12, color: "#7c7a9c" }}>
+                {c.enPrueba} en prueba ·{" "}
+                <span style={{ color: "#12805c", fontWeight: 600 }}>
+                  {c.pagando} pagando ({c.conversion}%)
+                </span>
+              </div>
+            </button>
+          ))}
+        </div>
+      </Card>
 
     <Card
       title="Negocios"

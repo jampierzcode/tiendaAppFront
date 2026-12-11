@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { Button, Popover } from "antd";
-import { TbBell, TbShoppingBag, TbChecks, TbMessageCircle } from "react-icons/tb";
+import { TbBell, TbShoppingBag, TbChecks, TbMessageCircle, TbBrandWhatsapp } from "react-icons/tb";
 import { apiTienda } from "../../api/apiTienda";
 import { usePolling } from "../../hooks/usePolling";
 import { avisar, usePermisoAvisos } from "../../hooks/useAvisos";
@@ -9,13 +9,21 @@ import { activarPush, escucharServiceWorker, pushSoportado } from "../../utiliti
 
 interface Aviso {
   id: number;
-  type: "pedido" | "mensaje";
+  type: "pedido" | "mensaje" | "whatsapp";
   title: string;
   body: string | null;
   orderId: number | null;
   readAt: string | null;
   createdAt: string;
 }
+
+/** A dónde lleva un aviso al tocarlo. */
+const rutaDe = (uuid: string | undefined, n: Pick<Aviso, "type" | "orderId">) =>
+  n.type === "whatsapp"
+    ? `/b/${uuid}/whatsapp`
+    : n.orderId
+      ? `/b/${uuid}/orders?pedido=${n.orderId}${n.type === "mensaje" ? "&chat=1" : ""}`
+      : undefined;
 
 const hace = (iso: string) => {
   const min = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
@@ -53,11 +61,13 @@ export default function NotificationBell() {
           nuevo.title,
           nuevo.body ?? "",
           // Misma etiqueta que el push del servidor: si llegan los dos, se reemplazan.
-          nuevo.orderId ? `${nuevo.type}-${nuevo.orderId}` : `aviso-${nuevo.id}`,
           nuevo.orderId
-            ? `/b/${uuid_business}/orders?pedido=${nuevo.orderId}${nuevo.type === "mensaje" ? "&chat=1" : ""}`
-            : undefined,
-          nuevo.type === "pedido" ? "Nuevo pedido" : "Nuevo mensaje"
+            ? `${nuevo.type}-${nuevo.orderId}`
+            : nuevo.type === "whatsapp"
+              ? "whatsapp-desconectado"
+              : `aviso-${nuevo.id}`,
+          rutaDe(uuid_business, nuevo),
+          nuevo.type === "pedido" ? "Nuevo pedido" : nuevo.type === "whatsapp" ? "WhatsApp" : "Nuevo mensaje"
         );
     }
     ultimoId.current = maxId;
@@ -90,10 +100,9 @@ export default function NotificationBell() {
       setSinLeer((c) => Math.max(0, c - 1));
       apiTienda.put(`/b/${uuid_business}/notifications/${n.id}/read`).catch(() => undefined);
     }
-    if (n.orderId) {
-      // Un aviso de mensaje abre el pedido y, encima, la conversación con el cliente.
-      navigate(`/b/${uuid_business}/orders?pedido=${n.orderId}${n.type === "mensaje" ? "&chat=1" : ""}`);
-    }
+    // Un aviso de mensaje abre el pedido y, encima, la conversación con el cliente.
+    const ruta = rutaDe(uuid_business, n);
+    if (ruta) navigate(ruta);
   };
 
   const marcarTodas = async () => {
@@ -144,7 +153,13 @@ export default function NotificationBell() {
               }`}
             >
               <span className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-full bg-brand-100 text-brand-600">
-                {n.type === "mensaje" ? <TbMessageCircle /> : <TbShoppingBag />}
+                {n.type === "mensaje" ? (
+                  <TbMessageCircle />
+                ) : n.type === "whatsapp" ? (
+                  <TbBrandWhatsapp />
+                ) : (
+                  <TbShoppingBag />
+                )}
               </span>
               <span className="min-w-0 flex-1">
                 <span className={`block truncate text-[13px] ${n.readAt ? "text-ink-soft" : "font-semibold text-ink"}`}>
