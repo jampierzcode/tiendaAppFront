@@ -39,6 +39,10 @@ export type Business = {
   /** Funciones que incluye su plan (todas si no tiene plan asignado). */
   funciones?: string[];
   subscriptionDaysLeft?: number | null;
+  /** Campaña de registro: plan del anuncio y utm_source / utm_campaign. */
+  signupInterest?: "qr" | "pedidos" | "pdv" | "ia" | null;
+  signupSource?: string | null;
+  signupCampaign?: string | null;
   user?: { id: number; name: string; email?: string } | null;
 };
 

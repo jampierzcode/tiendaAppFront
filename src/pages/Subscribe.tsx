@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Button, Form, Input, Select, Steps, message } from "antd";
 import axios from "axios";
 import {
@@ -13,6 +13,7 @@ import { apiTienda } from "../api/apiTienda";
 import { useAuth } from "../hooks/useAuth";
 import PhoneInput from "../components/ui/PhoneInput";
 import { errorWhatsapp, opcionesPais } from "../utilities/paises";
+import { ETIQUETA_INTERES, leerCampania, olvidarCampania } from "../utilities/campania";
 
 type Plantilla = {
   key: string;
@@ -40,15 +41,20 @@ const PALETAS = [
  */
 export default function Subscribe() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { auth, fetchMe } = useAuth();
+  // Anuncio o tarjeta de plan que lo trajo (?plan=qr|pedidos|pdv|ia&tipo=…&utm_…).
+  const [campania] = useState(() => leerCampania(location.search));
   const conSesion = Boolean(auth.user);
 
   const [form] = Form.useForm();
   const [paso, setPaso] = useState(0);
   const [plantillas, setPlantillas] = useState<Plantilla[]>([]);
   const [dias, setDias] = useState(7);
-  const [tipo, setTipo] = useState<"restaurant" | "retail">("restaurant");
-  const [plantilla, setPlantilla] = useState<string | null>("polleria");
+  const [tipo, setTipo] = useState<"restaurant" | "retail">(campania.tipo ?? "restaurant");
+  const [plantilla, setPlantilla] = useState<string | null>(
+    campania.tipo === "retail" ? null : "polleria"
+  );
   const [paleta, setPaleta] = useState(0);
   const [enviando, setEnviando] = useState(false);
 
@@ -56,11 +62,16 @@ export default function Subscribe() {
     apiTienda
       .get("/subscribe/templates")
       .then((r) => {
-        setPlantillas(r.data.data.templates);
+        const lista: Plantilla[] = r.data.data.templates;
+        setPlantillas(lista);
         setDias(r.data.data.trial_days);
+        // El anuncio de tienda abre ya en tienda, con su primera plantilla.
+        if (campania.tipo === "retail") {
+          setPlantilla(lista.find((p) => p.business_type === "retail")?.key ?? null);
+        }
       })
       .catch(() => message.error("No se pudieron cargar las plantillas"));
-  }, []);
+  }, [campania.tipo]);
 
   const delTipo = useMemo(
     () => plantillas.filter((p) => p.business_type === tipo),
@@ -114,6 +125,9 @@ export default function Subscribe() {
       schedule: v.schedule || undefined,
       primary_color: pal.primary,
       secondary_color: pal.secondary,
+      signup_interest: campania.interes,
+      signup_source: campania.source,
+      signup_campaign: campania.campaign,
     };
 
     setEnviando(true);
@@ -122,6 +136,7 @@ export default function Subscribe() {
       if (conSesion) {
         const r = await apiTienda.post("/account/businesses", business);
         uuid = r.data.data.business.uuid;
+        olvidarCampania();
         await fetchMe(auth.token!);
       } else {
         const r = await apiTienda.post("/subscribe", {
@@ -133,6 +148,7 @@ export default function Subscribe() {
           business,
         });
         localStorage.setItem("token", r.data.data.token.token ?? r.data.data.token);
+        olvidarCampania();
         uuid = r.data.data.business.uuid;
         // Recarga completa: el AuthProvider lee el token al arrancar.
         window.location.href = `/b/${uuid}/dashboard`;
@@ -170,6 +186,11 @@ export default function Subscribe() {
           <p className="mt-1 text-[14px] text-muted">
             Configúralo en 3 minutos y empieza a vender con productos de ejemplo.
           </p>
+          {campania.interes && !conSesion && (
+            <p className="mx-auto mt-3 inline-block rounded-full bg-brand-50 px-3 py-1 text-[12.5px] font-semibold text-brand-700">
+              Pruebas todo incluido, también {ETIQUETA_INTERES[campania.interes]}
+            </p>
+          )}
         </div>
 
         <div className="rounded-2xl border border-line bg-white p-5 shadow-sm sm:p-7">

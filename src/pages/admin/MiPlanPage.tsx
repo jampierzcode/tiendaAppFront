@@ -27,6 +27,8 @@ interface Datos {
   features: FuncionCatalogo[];
   subscriptions: Suscripcion[];
   plans: Plan[];
+  /** Plan del anuncio por el que llegó (si vino de una campaña). */
+  recommendedPlanId: number | null;
   soporteWhatsapp: string | null;
 }
 
@@ -234,18 +236,28 @@ export default function MiPlanPage() {
                   ? mensual.price * 12 - precio.price
                   : 0;
               const actual = !d.legacy && d.plan?.id === p.id;
+              const recomendado = d.recommendedPlanId === p.id;
+              const resaltado = recomendado || (!d.recommendedPlanId && p.isFeatured);
               const enlace = whatsapp(
                 `Hola, quiero el plan «${p.name}» ${intervalo === "year" ? "anual" : "mensual"} para «${business?.name ?? ""}».`,
               );
               return (
                 <div
                   key={p.id}
-                  className={`card relative flex flex-col p-5 ${p.isFeatured ? "ring-2 ring-brand-500" : ""}`}
+                  className={`card relative flex flex-col p-5 ${resaltado ? "ring-2 ring-brand-500" : ""}`}
                 >
-                  {p.isFeatured && (
+                  {recomendado ? (
                     <span className="pill absolute -top-3 left-5 bg-brand-600 text-white">
-                      ⭐ Más elegido
+                      🎯 Recomendado para ti
                     </span>
+                  ) : (
+                    p.isFeatured && (
+                      <span
+                        className={`pill absolute -top-3 left-5 ${resaltado ? "bg-brand-600 text-white" : "bg-brand-50 text-brand-700"}`}
+                      >
+                        ⭐ Más elegido
+                      </span>
+                    )
                   )}
                   <h4 className="text-[17px] font-bold text-ink">{p.name}</h4>
                   {p.tagline && (
@@ -290,7 +302,7 @@ export default function MiPlanPage() {
                       target="_blank"
                       rel="noreferrer"
                       className={`mt-5 rounded-lg py-2 text-center text-[13px] font-semibold transition ${
-                        p.isFeatured
+                        resaltado
                           ? "bg-brand-600 text-white hover:bg-brand-700"
                           : "border border-brand-300 text-brand-700 hover:bg-brand-50"
                       }`}
