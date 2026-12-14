@@ -5,6 +5,8 @@ import axios from "axios";
 import {
   TbBuildingStore,
   TbCheck,
+  TbCreditCardOff,
+  TbShieldCheck,
   TbShirt,
   TbSettings,
   TbToolsKitchen2,
@@ -186,6 +188,22 @@ export default function Subscribe() {
           <p className="mt-1 text-[14px] text-muted">
             Configúralo en 3 minutos y empieza a vender con productos de ejemplo.
           </p>
+          {!conSesion && (
+            <div className="mx-auto mt-4 max-w-[520px] rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-left">
+              <p className="flex items-center gap-2 text-[14px] font-bold text-emerald-800">
+                <TbShieldCheck className="shrink-0 text-[18px]" />
+                No te cobramos nada durante los {dias} días
+              </p>
+              <ul className="mt-1.5 space-y-1 pl-[26px] text-[13px] text-emerald-900">
+                <li className="flex items-center gap-1.5">
+                  <TbCreditCardOff className="shrink-0" /> No pedimos tarjeta ni datos de pago.
+                </li>
+                <li className="flex items-center gap-1.5">
+                  <TbCheck className="shrink-0" /> Al terminar la prueba, tú decides si eliges un plan. Nada se cobra solo.
+                </li>
+              </ul>
+            </div>
+          )}
           {campania.interes && !conSesion && (
             <p className="mx-auto mt-3 inline-block rounded-full bg-brand-50 px-3 py-1 text-[12.5px] font-semibold text-brand-700">
               Pruebas todo incluido, también {ETIQUETA_INTERES[campania.interes]}
