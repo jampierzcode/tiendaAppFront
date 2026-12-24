@@ -97,9 +97,11 @@ function yaAvisado(etiqueta: string) {
  * Notificación del navegador, solo si el usuario ya dio permiso. Se muestra
  * por el service worker cuando existe: en Android `new Notification` no está
  * permitido y el aviso no salía. Con `voz`, además lo dice en voz alta.
+ * `clave` identifica el hecho avisado (p. ej. un mensaje) cuando la etiqueta
+ * agrupa varios: así cada uno suena, pero una sola vez entre pestañas.
  */
-export function avisar(titulo: string, cuerpo: string, etiqueta?: string, ruta?: string, voz?: string) {
-  if (etiqueta && yaAvisado(etiqueta)) return;
+export function avisar(titulo: string, cuerpo: string, etiqueta?: string, ruta?: string, voz?: string, clave = etiqueta) {
+  if (clave && yaAvisado(clave)) return;
   pitar();
   if (voz) decir(voz);
   if (!soportado() || Notification.permission !== "granted") return;
