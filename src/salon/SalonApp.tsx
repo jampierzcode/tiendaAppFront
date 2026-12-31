@@ -1901,6 +1901,8 @@ function Comandar({
     const q = plano(buscar.trim());
     return (carta?.platos ?? []).filter((p) => (!cat || p.categoryIds.includes(cat)) && (!q || plano(p.name).includes(q)));
   }, [carta, cat, buscar]);
+  // Si el negocio no sube fotos, la tarjeta se queda compacta.
+  const hayFotos = useMemo(() => (carta?.platos ?? []).some((p) => p.imageUrl), [carta]);
 
   if (!carta) return <Spin />;
 
@@ -2065,10 +2067,17 @@ function Comandar({
                 key={p.id}
                 disabled={p.agotado}
                 onClick={() => (p.modifierGroups.length ? setElegir(p) : agregarSimple(p))}
-                className={`relative flex min-h-[76px] flex-col justify-between rounded-xl border-2 p-3 text-left transition active:scale-95 disabled:active:scale-100 ${
+                className={`relative flex min-h-[76px] flex-col rounded-xl border-2 p-3 text-left transition active:scale-95 disabled:active:scale-100 ${
                   p.agotado ? "border-line bg-canvas opacity-60" : n ? "border-brand-500 bg-white" : "border-line bg-white"
                 }`}
               >
+                {hayFotos && (
+                  <FotoPlato
+                    key={p.imageUrl ?? ""}
+                    url={p.imageUrl}
+                    className={`-mx-3 -mt-3 mb-2 aspect-[4/3] max-h-36 shrink-0 self-stretch rounded-t-[10px] ${p.agotado ? "grayscale" : ""}`}
+                  />
+                )}
                 {p.agotado && (
                   <span className="absolute right-2 top-2 rounded-full bg-ink px-2 py-0.5 text-[10.5px] font-bold text-white">
                     Se acabó
@@ -2080,7 +2089,7 @@ function Comandar({
                   </span>
                 )}
                 <span className="text-[13.5px] font-semibold leading-tight text-ink">{p.name}</span>
-                <span className="mt-1 flex flex-wrap items-center gap-x-1.5 font-mono text-[12px] text-muted">
+                <span className="mt-auto flex flex-wrap items-center gap-x-1.5 pt-1 font-mono text-[12px] text-muted">
                   {(p.originalPrice ?? p.price) > p.price && <span className="text-[11px] line-through">{dinero(p.originalPrice!)}</span>}
                   <span className={(p.originalPrice ?? p.price) > p.price ? "font-bold text-ok" : ""}>{dinero(p.price)}</span>
                   {p.modifierGroups.length > 0 ? " · opciones" : ""}
@@ -2215,6 +2224,22 @@ function Comandar({
   );
 }
 
+/** Foto del plato; sin foto (o si no carga) queda un ícono para que la grilla no se descuadre. */
+function FotoPlato({ url, className }: { url: string | null; className: string }) {
+  const [fallo, setFallo] = useState(false);
+  return (
+    <span className={`block overflow-hidden bg-canvas ${className}`}>
+      {url && !fallo ? (
+        <img src={url} alt="" loading="lazy" onError={() => setFallo(true)} className="h-full w-full object-cover" />
+      ) : (
+        <span className="grid h-full place-items-center text-2xl opacity-50" aria-hidden>
+          🍽️
+        </span>
+      )}
+    </span>
+  );
+}
+
 function OpcionesModal({
   plato,
   inicial,
@@ -2297,6 +2322,7 @@ function OpcionesModal({
         })
       }
     >
+      {plato.imageUrl && <FotoPlato url={plato.imageUrl} className="mb-4 h-40 w-full rounded-xl" />}
       {plato.modifierGroups.map((g) => (
         <div key={g.groupId} className="mb-4">
           <div className="mb-2 flex items-center gap-2 text-[13px] font-semibold">
